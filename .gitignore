@@ -1,0 +1,18 @@
+# Xcode & Swift
+.build/
+.swiftpm/
+DerivedData/
+*.xcuserdata
+*.xcscmblueprint
+*.xccheckout
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+.DS_Store
+
+# Generated Xcode project (regenerated via `xcodegen generate`)
+# Commit project.yml; keep Punchline.xcodeproj ignored or optional
+Punchline.xcodeproj/xcuserdata/
+Punchline.xcodeproj/project.xcworkspace/xcuserdata/

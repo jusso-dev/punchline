@@ -1,0 +1,84 @@
+name: Punchline
+options:
+  bundleIdPrefix: dev.jusso
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.0"
+  createIntermediateGroups: true
+
+packages:
+  PunchlineKit:
+    path: Packages/PunchlineKit
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  Punchline:
+    type: application
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.jusso.punchline
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/Punchline.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: PunchlineKit
+      - target: PunchlineShareExtension
+        embed: true
+
+  PunchlineShareExtension:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: ShareExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.jusso.punchline.share
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/PunchlineShareExtension.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        GENERATE_INFOPLIST_FILE: NO
+    dependencies:
+      - package: PunchlineKit
+
+  PunchlineTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "27.0"
+    sources:
+      - path: Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.jusso.punchline.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: Punchline
+      - package: PunchlineKit
+
+schemes:
+  Punchline:
+    build:
+      targets:
+        Punchline: all
+        PunchlineShareExtension: all
+        PunchlineTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - PunchlineTests
