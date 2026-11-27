@@ -31,19 +31,25 @@ struct PunchlineKitTests {
         #expect(plain.displayTitle.hasSuffix("..."))
     }
 
-    @Test("SwiftData in-memory CRUD and sample seeding")
+    @Test("SwiftData in-memory CRUD and starter collection seeding")
     @MainActor
     func swiftDataPersistence() throws {
         let container = try SharedModelContainer.makeShared(inMemory: true)
         let context = container.mainContext
 
+        #expect(SampleJokes.seeds.count == 34)
         SampleJokes.insertSamplesIfNeeded(into: context)
         let jokes = try context.fetch(FetchDescriptor<Joke>())
-        #expect(jokes.count == SampleJokes.seeds.count)
-        #expect(jokes.contains(where: { $0.isFavorite }))
+        #expect(jokes.count == 34)
+        #expect(jokes.contains(where: { $0.title == "Paddy the cleaner" }))
+        #expect(jokes.allSatisfy { $0.sourceURL?.hasPrefix("https://www.instagram.com/reel/") == true })
+
+        // Re-running insertSamples should be idempotent (0 duplicates added)
+        let duplicatesAdded = SampleJokes.insertSamples(into: context)
+        #expect(duplicatesAdded == 0)
 
         let tags = try context.fetch(FetchDescriptor<PunchlineKit.Tag>())
-        #expect(!tags.isEmpty)
+        #expect(tags.contains(where: { $0.name == "landsborough-hotel" }))
     }
 
     // MARK: - Search & On-Device ML Theme Tests

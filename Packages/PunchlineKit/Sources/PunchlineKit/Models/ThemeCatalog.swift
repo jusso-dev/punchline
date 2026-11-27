@@ -27,6 +27,20 @@ public struct JokeThemeDefinition: Identifiable, Hashable, Sendable {
 public enum ThemeCatalog {
     public static let all: [JokeThemeDefinition] = [
         JokeThemeDefinition(
+            name: "Pub & Cheeky",
+            symbolName: "mug.fill",
+            accentName: "amber",
+            conceptDescription: "pub bar aussie mates cheeky adult yarn bloke beer drinking hotel classic story",
+            keywords: ["pub", "bar", "beer", "bloke", "mate", "paddy", "mick", "aussie", "cheeky", "hotel", "pint", "guinness", "barman"]
+        ),
+        JokeThemeDefinition(
+            name: "Dark Humor",
+            symbolName: "moon.stars.fill",
+            accentName: "purple",
+            conceptDescription: "dark twist morbid edgy cemetery funeral shovel unexpected ending",
+            keywords: ["dark", "cemetery", "dead", "killed", "buried", "funeral", "cannibal", "twist"]
+        ),
+        JokeThemeDefinition(
             name: "Dad Jokes",
             symbolName: "mustache",
             accentName: "orange",

@@ -9,7 +9,9 @@ struct PunchlineApp: App {
 
     init() {
         do {
-            self.modelContainer = try SharedModelContainer.makeShared()
+            let container = try SharedModelContainer.makeShared()
+            SampleJokes.seedStarterCollectionOnFirstLaunch(into: container.mainContext)
+            self.modelContainer = container
         } catch {
             fatalError("Failed to initialize Punchline SwiftData store: \(error)")
         }

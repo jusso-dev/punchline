@@ -1,100 +1,42 @@
 import Foundation
 import SwiftData
 
-public struct SampleJokeSeed: Sendable {
+public struct SampleJokeSeed: Codable, Sendable {
     public let title: String
     public let body: String
-    public let setup: String
-    public let punchline: String
+    public let setup: String?
+    public let punchline: String?
     public let themes: [String]
     public let tags: [String]
     public let isFavorite: Bool
+    public let sourceURL: String?
     public let sourceNote: String?
+    public let createdAtISO8601: String?
 }
 
 public enum SampleJokes {
-    public static let seeds: [SampleJokeSeed] = [
-        SampleJokeSeed(
-            title: "Spreadsheet Performance Review",
-            body: "",
-            setup: "My boss told me to have a good day...",
-            punchline: "...so I went home.",
-            themes: ["Work & Office", "One-Liners"],
-            tags: ["boss", "short", "clean"],
-            isFavorite: true,
-            sourceNote: "Classic office one-liner"
-        ),
-        SampleJokeSeed(
-            title: "Scarecrow Promotion",
-            body: "",
-            setup: "Why did the scarecrow win an award?",
-            punchline: "Because he was outstanding in his field.",
-            themes: ["Dad Jokes", "Wordplay & Puns", "Clean / Kid-Friendly"],
-            tags: ["pun", "classic", "clean"],
-            isFavorite: true,
-            sourceNote: "Timeless dad joke"
-        ),
-        SampleJokeSeed(
-            title: "Dark Mode Developers",
-            body: "",
-            setup: "Why do programmers prefer dark mode?",
-            punchline: "Because light attracts bugs.",
-            themes: ["Tech & Coding", "Wordplay & Puns"],
-            tags: ["coding", "bugs", "nerdy"],
-            isFavorite: true,
-            sourceNote: "Developer standup favorite"
-        ),
-        SampleJokeSeed(
-            title: "Trustworthy Atoms",
-            body: "",
-            setup: "Why don't scientists trust atoms?",
-            punchline: "Because they make up everything.",
-            themes: ["Science & Nerdy", "Dad Jokes", "Clean / Kid-Friendly"],
-            tags: ["science", "pun", "clean"],
-            isFavorite: false,
-            sourceNote: nil
-        ),
-        SampleJokeSeed(
-            title: "Coffee Police Report",
-            body: "",
-            setup: "Why did the coffee file a police report?",
-            punchline: "It got mugged.",
-            themes: ["Food & Drink", "Dad Jokes", "Wordplay & Puns"],
-            tags: ["coffee", "pun", "morning"],
-            isFavorite: false,
-            sourceNote: nil
-        ),
-        SampleJokeSeed(
-            title: "Penguin House",
-            body: "",
-            setup: "How does a penguin build its house?",
-            punchline: "Igloos it together.",
-            themes: ["Animals", "Clean / Kid-Friendly", "Wordplay & Puns"],
-            tags: ["animals", "kids", "pun"],
-            isFavorite: false,
-            sourceNote: nil
-        ),
-        SampleJokeSeed(
-            title: "Procrastination Club",
-            body: "I was going to tell a joke about time travel, procrastination, and my to-do list, but you didn't like it yet and I'll finish writing it tomorrow.",
-            setup: "",
-            punchline: "",
-            themes: ["Observational", "One-Liners"],
-            tags: ["relatable", "standup"],
-            isFavorite: false,
-            sourceNote: "Open mic draft"
-        ),
-        SampleJokeSeed(
-            title: "Wedding Toast Advice",
-            body: "",
-            setup: "What's the secret to a happy marriage?",
-            punchline: "Two simple words: \"You're right.\"",
-            themes: ["Relationships", "Clean / Kid-Friendly"],
-            tags: ["wedding", "marriage", "toast"],
-            isFavorite: true,
-            sourceNote: "Great for a toast"
-        )
-    ]
+    public static let seeds: [SampleJokeSeed] = loadBundledSeeds()
+
+    private static func loadBundledSeeds() -> [SampleJokeSeed] {
+        guard let url = Bundle.module.url(forResource: "starter_jokes", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode([SampleJokeSeed].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    /// Seeds the starter joke collection automatically once on first launch.
+    @MainActor
+    public static func seedStarterCollectionOnFirstLaunch(
+        into context: ModelContext,
+        defaults: UserDefaults = SharedAppGroup.userDefaults,
+        embedder: SemanticEmbedder = .shared
+    ) {
+        guard !defaults.bool(forKey: SharedAppGroup.didSeedStarterJokesKey) else { return }
+        insertSamplesIfNeeded(into: context, embedder: embedder)
+        defaults.set(true, forKey: SharedAppGroup.didSeedStarterJokesKey)
+    }
 
     @MainActor
     public static func insertSamplesIfNeeded(into context: ModelContext, embedder: SemanticEmbedder = .shared) {
@@ -104,8 +46,10 @@ public enum SampleJokes {
         insertSamples(into: context, embedder: embedder)
     }
 
+    /// Inserts starter jokes while skipping any joke that already exists (by sourceURL or title).
     @MainActor
-    public static func insertSamples(into context: ModelContext, embedder: SemanticEmbedder = .shared) {
+    @discardableResult
+    public static func insertSamples(into context: ModelContext, embedder: SemanticEmbedder = .shared) -> Int {
         var tagCache: [String: Tag] = [:]
         if let existingTags = try? context.fetch(FetchDescriptor<Tag>()) {
             for tag in existingTags {
@@ -113,10 +57,21 @@ public enum SampleJokes {
             }
         }
 
+        let existingJokes = (try? context.fetch(FetchDescriptor<Joke>())) ?? []
+        var existingURLs = Set(existingJokes.compactMap(\.sourceURL))
+        var existingTitles = Set(existingJokes.map { $0.title.lowercased() })
+
+        let isoFormatter = ISO8601DateFormatter()
+        var insertedCount = 0
+
         for seed in seeds {
+            if let url = seed.sourceURL, existingURLs.contains(url) { continue }
+            if !seed.title.isEmpty, existingTitles.contains(seed.title.lowercased()) { continue }
+
             var resolvedTags: [Tag] = []
             for rawTag in seed.tags {
                 let normalized = Tag.normalize(rawTag)
+                guard !normalized.isEmpty else { continue }
                 if let existing = tagCache[normalized] {
                     resolvedTags.append(existing)
                 } else {
@@ -130,19 +85,30 @@ public enum SampleJokes {
                 }
             }
 
+            let createdDate = seed.createdAtISO8601.flatMap { isoFormatter.date(from: $0) } ?? .now
+
             let joke = Joke(
                 title: seed.title,
                 body: seed.body,
-                setup: seed.setup,
-                punchline: seed.punchline,
+                setup: seed.setup ?? "",
+                punchline: seed.punchline ?? "",
                 themes: seed.themes,
                 isFavorite: seed.isFavorite,
+                sourceURL: seed.sourceURL,
                 sourceNote: seed.sourceNote,
+                createdAt: createdDate,
+                updatedAt: createdDate,
                 tags: resolvedTags
             )
             joke.embeddingVector = embedder.embed(text: joke.searchableText)
             context.insert(joke)
+
+            if let url = seed.sourceURL { existingURLs.insert(url) }
+            if !seed.title.isEmpty { existingTitles.insert(seed.title.lowercased()) }
+            insertedCount += 1
         }
+
         try? context.save()
+        return insertedCount
     }
 }

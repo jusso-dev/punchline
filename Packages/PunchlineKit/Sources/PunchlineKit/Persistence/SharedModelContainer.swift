@@ -6,6 +6,7 @@ public enum SharedAppGroup {
     public static let urlScheme = "punchline"
     public static let backendURLDefaultsKey = "punchline.videoBackendURL"
     public static let backendTokenDefaultsKey = "punchline.videoBackendToken"
+    public static let didSeedStarterJokesKey = "punchline.didSeedStarterJokes.v1"
 
     public static var containerURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)

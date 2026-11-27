@@ -52,8 +52,8 @@ struct SettingsSheet: View {
                     LabeledContent("App Group Active", value: SharedAppGroup.containerURL != nil ? "Yes" : "Local Fallback")
                 }
 
-                Section("Sample Data") {
-                    Button("Load Sample Jokes", systemImage: "sparkles") {
+                Section("Starter Joke Collection") {
+                    Button("Restore Paul's Starter Jokes (\(SampleJokes.seeds.count))", systemImage: "sparkles") {
                         SampleJokes.insertSamples(into: modelContext)
                     }
                 }

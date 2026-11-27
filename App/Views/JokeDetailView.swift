@@ -148,6 +148,8 @@ struct JokeDetailView: View {
                         .foregroundStyle(.secondary)
                 }
             }
+            .frame(maxWidth: 680, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
             .padding()
         }
         .background(Color(.systemGroupedBackground))

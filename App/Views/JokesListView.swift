@@ -4,6 +4,7 @@ import PunchlineKit
 
 struct JokesListView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Query(sort: \Joke.createdAt, order: .reverse) private var jokes: [Joke]
 
     let onAddJoke: () -> Void
@@ -12,6 +13,7 @@ struct JokesListView: View {
 
     @State private var selectedTheme: String?
     @State private var sortOrder: SortOrderOption = .newest
+    @State private var selectedJokeID: UUID?
 
     enum SortOrderOption: String, CaseIterable, Identifiable {
         case newest = "Newest First"
@@ -53,94 +55,141 @@ struct JokesListView: View {
         }
     }
 
+    private var selectedJoke: Joke? {
+        guard let selectedJokeID else { return displayedJokes.first }
+        return displayedJokes.first(where: { $0.id == selectedJokeID }) ?? displayedJokes.first
+    }
+
     var body: some View {
-        NavigationStack {
-            Group {
-                if jokes.isEmpty {
-                    emptyStateView
+        if horizontalSizeClass == .regular {
+            NavigationSplitView {
+                jokesMasterList(isSplitView: true)
+                    .navigationTitle("Punchline")
+                    .toolbar { jokesToolbar }
+            } detail: {
+                if let joke = selectedJoke {
+                    NavigationStack {
+                        JokeDetailView(joke: joke)
+                    }
                 } else {
-                    List {
-                        if !availableThemes.isEmpty {
-                            Section {
-                                ThemeChipBar(availableThemes: availableThemes, selectedTheme: $selectedTheme)
-                                    .listRowInsets(EdgeInsets())
-                                    .listRowBackground(Color.clear)
-                            }
-                        }
+                    AdaptiveEmptyDetailView()
+                }
+            }
+            .navigationSplitViewStyle(.balanced)
+        } else {
+            NavigationStack {
+                jokesMasterList(isSplitView: false)
+                    .navigationTitle("Punchline")
+                    .navigationDestination(for: Joke.self) { joke in
+                        JokeDetailView(joke: joke)
+                    }
+                    .toolbar { jokesToolbar }
+            }
+        }
+    }
 
-                        Section {
-                            ForEach(displayedJokes) { joke in
-                                NavigationLink(value: joke) {
-                                    JokeCardView(joke: joke) {
-                                        toggleFavorite(joke)
-                                    }
-                                }
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button {
-                                        toggleFavorite(joke)
-                                    } label: {
-                                        Label(
-                                            joke.isFavorite ? "Unfavorite" : "Favorite",
-                                            systemImage: joke.isFavorite ? "star.slash" : "star.fill"
-                                        )
-                                    }
-                                    .tint(.orange)
-                                }
-                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                                    Button(role: .destructive) {
-                                        deleteJoke(joke)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
-                                }
-                            }
-                        } header: {
-                            HStack {
-                                Text(selectedTheme ?? "All Jokes")
-                                Spacer()
-                                Text("\(displayedJokes.count)")
-                                    .foregroundStyle(.secondary)
+    @ViewBuilder
+    private func jokesMasterList(isSplitView: Bool) -> some View {
+        if jokes.isEmpty {
+            emptyStateView
+        } else if isSplitView {
+            List(selection: $selectedJokeID) {
+                jokesListSections(isSplitView: true)
+            }
+            .listStyle(.insetGrouped)
+        } else {
+            List {
+                jokesListSections(isSplitView: false)
+            }
+            .listStyle(.insetGrouped)
+        }
+    }
+
+    @ViewBuilder
+    private func jokesListSections(isSplitView: Bool) -> some View {
+        if !availableThemes.isEmpty {
+            Section {
+                ThemeChipBar(availableThemes: availableThemes, selectedTheme: $selectedTheme)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+        }
+
+        Section {
+            ForEach(displayedJokes) { joke in
+                Group {
+                    if isSplitView {
+                        JokeCardView(joke: joke) {
+                            toggleFavorite(joke)
+                        }
+                        .tag(joke.id)
+                    } else {
+                        NavigationLink(value: joke) {
+                            JokeCardView(joke: joke) {
+                                toggleFavorite(joke)
                             }
                         }
                     }
-                    .listStyle(.insetGrouped)
                 }
-            }
-            .navigationTitle("Punchline")
-            .navigationDestination(for: Joke.self) { joke in
-                JokeDetailView(joke: joke)
-            }
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button(action: onOpenSettings) {
-                        Image(systemName: "gearshape")
-                    }
-                    .accessibilityLabel("Settings")
-                }
-
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    Menu {
-                        Picker("Sort", selection: $sortOrder) {
-                            ForEach(SortOrderOption.allCases) { option in
-                                Text(option.rawValue).tag(option)
-                            }
-                        }
+                .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                    Button {
+                        toggleFavorite(joke)
                     } label: {
-                        Image(systemName: "arrow.up.arrow.down")
+                        Label(
+                            joke.isFavorite ? "Unfavorite" : "Favorite",
+                            systemImage: joke.isFavorite ? "star.slash" : "star.fill"
+                        )
                     }
-                    .accessibilityLabel("Sort Jokes")
-
-                    Button(action: onImportVideo) {
-                        Image(systemName: "video.badge.plus")
+                    .tint(.orange)
+                }
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                    Button(role: .destructive) {
+                        deleteJoke(joke)
+                    } label: {
+                        Label("Delete", systemImage: "trash")
                     }
-                    .accessibilityLabel("Import Joke from Video")
-
-                    Button(action: onAddJoke) {
-                        Image(systemName: "plus")
-                    }
-                    .accessibilityLabel("Add Joke")
                 }
             }
+        } header: {
+            HStack {
+                Text(selectedTheme ?? "All Jokes")
+                Spacer()
+                Text("\(displayedJokes.count)")
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var jokesToolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button(action: onOpenSettings) {
+                Image(systemName: "gearshape")
+            }
+            .accessibilityLabel("Settings")
+        }
+
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            Menu {
+                Picker("Sort", selection: $sortOrder) {
+                    ForEach(SortOrderOption.allCases) { option in
+                        Text(option.rawValue).tag(option)
+                    }
+                }
+            } label: {
+                Image(systemName: "arrow.up.arrow.down")
+            }
+            .accessibilityLabel("Sort Jokes")
+
+            Button(action: onImportVideo) {
+                Image(systemName: "video.badge.plus")
+            }
+            .accessibilityLabel("Import Joke from Video")
+
+            Button(action: onAddJoke) {
+                Image(systemName: "plus")
+            }
+            .accessibilityLabel("Add Joke")
         }
     }
 
@@ -154,7 +203,7 @@ struct JokesListView: View {
                 Button("Add Joke", systemImage: "plus", action: onAddJoke)
                     .buttonStyle(.borderedProminent)
 
-                Button("Load Samples", systemImage: "sparkles") {
+                Button("Load Starter Jokes", systemImage: "sparkles") {
                     SampleJokes.insertSamples(into: modelContext)
                 }
                 .buttonStyle(.bordered)
@@ -172,8 +221,21 @@ struct JokesListView: View {
 
     private func deleteJoke(_ joke: Joke) {
         withAnimation {
+            if selectedJokeID == joke.id {
+                selectedJokeID = nil
+            }
             modelContext.delete(joke)
             try? modelContext.save()
         }
+    }
+}
+
+struct AdaptiveEmptyDetailView: View {
+    var body: some View {
+        ContentUnavailableView(
+            "Select a Joke",
+            systemImage: "text.bubble",
+            description: Text("Pick any joke from the list to read it, copy or share it, or open Tell Mode.")
+        )
     }
 }

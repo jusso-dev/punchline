@@ -43,6 +43,7 @@ struct RootTabView: View {
                 SmartSearchView()
             }
         }
+        .tabViewStyle(.sidebarAdaptable)
         .tint(.orange)
         .sheet(isPresented: $showingNewJoke) {
             JokeEditorSheet()

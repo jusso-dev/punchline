@@ -39,10 +39,14 @@ struct TellModeSheet: View {
                         .buttonStyle(.borderedProminent)
                     }
                 } else {
-                    Text(joke.fullText)
-                        .font(.title.weight(.medium))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal)
+                    ScrollView {
+                        Text(joke.fullText)
+                            .font(.title2.weight(.medium))
+                            .lineSpacing(6)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: 620, alignment: .leading)
+                            .padding(.horizontal)
+                    }
                 }
 
                 Spacer()

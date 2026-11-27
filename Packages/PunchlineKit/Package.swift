@@ -16,6 +16,9 @@ let package = Package(
     targets: [
         .target(
             name: "PunchlineKit",
+            resources: [
+                .process("Resources")
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
