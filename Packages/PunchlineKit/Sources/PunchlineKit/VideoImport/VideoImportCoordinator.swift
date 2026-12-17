@@ -69,7 +69,13 @@ public final class VideoImportCoordinator {
                 await extractAndFinish(transcript: transcript, sourceURL: url.absoluteString)
             } catch {
                 if hasBackend, let endpoint = configuredBackend {
-                    await runBackendExtraction(url: url, endpoint: endpoint, token: backendToken)
+                    let statusMessage = Self.youtubeFallbackStatusMessage(for: error)
+                    await runBackendExtraction(
+                        url: url,
+                        endpoint: endpoint,
+                        token: backendToken,
+                        statusMessage: statusMessage
+                    )
                 } else {
                     phase = .failed(message: error.localizedDescription, suggestsBackend: true)
                 }
@@ -116,8 +122,13 @@ public final class VideoImportCoordinator {
         await extractAndFinish(transcript: trimmed, sourceURL: sourceURL)
     }
 
-    private func runBackendExtraction(url: URL, endpoint: String, token: String?) async {
-        phase = .fetching("Sending link to your extractor backend...")
+    private func runBackendExtraction(
+        url: URL,
+        endpoint: String,
+        token: String?,
+        statusMessage: String = "Sending link to your extractor backend..."
+    ) async {
+        phase = .fetching(statusMessage)
         do {
             let response = try await backendExtractor.extract(
                 videoURL: url,
@@ -147,6 +158,19 @@ public final class VideoImportCoordinator {
             }
         } catch {
             phase = .failed(message: error.localizedDescription, suggestsBackend: false)
+        }
+    }
+
+    private static func youtubeFallbackStatusMessage(for error: Error) -> String {
+        switch error as? YouTubeTranscriptError {
+        case .poTokenRequired:
+            return "YouTube captions require a PO token — falling back to companion backend..."
+        case .noCaptionsAvailable:
+            return "No YouTube captions found — transcribing audio via companion backend..."
+        case .blockedOrConsentRequired:
+            return "YouTube blocked direct captions — falling back to companion backend..."
+        default:
+            return "Falling back to companion extractor backend..."
         }
     }
 

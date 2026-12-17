@@ -100,6 +100,24 @@ async def test_pipeline_falls_back_to_audio_and_whisper_when_subtitles_missing_o
     assert "emotional baggage" in (result.transcript or "")
 
 
+async def test_pipeline_youtube_captionless_falls_back_to_audio_and_whisper() -> None:
+    downloader = FakeDownloader(
+        metadata=MediaMetadata(title="Caption-less YouTube Short", duration_seconds=28, has_subtitles=False),
+        subtitle_content=None,
+    )
+    transcriber = FakeTranscriber("Why did the scarecrow win an award? Because he was outstanding in his field.")
+    pipeline = VideoExtractionPipeline(
+        settings=Settings(max_duration_seconds=300, max_filesize_mb=50),
+        downloader=downloader,
+        transcriber=transcriber,
+    )
+
+    result = await pipeline.extract("https://youtube.com/shorts/xyz98765432")
+    assert downloader.audio_downloaded is True
+    assert transcriber.called is True
+    assert "scarecrow" in (result.transcript or "")
+
+
 async def test_pipeline_enforces_duration_and_filesize_guardrails() -> None:
     long_downloader = FakeDownloader(
         metadata=MediaMetadata(title="Full Special", duration_seconds=900),

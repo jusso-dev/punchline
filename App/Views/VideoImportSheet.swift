@@ -283,19 +283,32 @@ struct VideoImportSheet: View {
 
     @ViewBuilder
     private func classificationBadge(for classification: VideoLinkClassification) -> some View {
+        let hasBackend = !backendURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         switch classification {
         case .youtube(let id, _):
-            Label("YouTube video (\(id)) — will fetch captions on-device", systemImage: "play.rectangle.fill")
-                .font(.caption)
-                .foregroundStyle(.green)
+            if hasBackend {
+                Label("YouTube video (\(id)) — captions on-device with backend Whisper fallback", systemImage: "play.rectangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            } else {
+                Label("YouTube video (\(id)) — best-effort captions (connect backend for PO-token or caption-less videos)", systemImage: "play.rectangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
         case .directMedia:
             Label("Direct media file — will transcribe 100% on-device", systemImage: "waveform")
                 .font(.caption)
                 .foregroundStyle(.green)
         case .unsupportedSocial(let platform, _):
-            Label("\(platform) link — needs backend extractor or Video File / Transcript", systemImage: "server.rack")
-                .font(.caption)
-                .foregroundStyle(.orange)
+            if hasBackend {
+                Label("\(platform) link — will transcribe via companion backend", systemImage: "server.rack")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            } else {
+                Label("\(platform) link — needs backend extractor or Video File / Transcript", systemImage: "server.rack")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
         case .unknownWeb:
             Label("Web URL — requires companion extractor backend", systemImage: "globe")
                 .font(.caption)
