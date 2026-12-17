@@ -49,6 +49,8 @@ xcodebuild -project Punchline.xcodeproj -scheme Punchline \
 
 ### Optional Companion Backend Contract
 
+A ready-to-run FastAPI companion service (`yt-dlp` + Whisper + optional LLM joke extraction, Bearer auth, rate limiting, and SSRF protection) is included in [`backend/`](backend/README.md).
+
 Configure your backend URL (and optional Bearer token) inside **Settings -> Optional Video Extractor Backend**. Punchline sends:
 
 ```http
