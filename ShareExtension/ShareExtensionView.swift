@@ -32,6 +32,13 @@ struct ShareExtensionView: View {
     @State private var selectedThemes: Set<String> = []
     @State private var selectedTagNames: Set<String> = []
     @State private var newTagInput = ""
+    @State private var isSubmittingBackground = false
+    @State private var backgroundStatusMessage: String?
+    @State private var backgroundErrorMessage: String?
+
+    private var hasConfiguredBackend: Bool {
+        SharedAppGroup.configuredBackendURL != nil
+    }
 
     init(payload: SharedIncomingPayload, onCancel: @escaping () -> Void, onComplete: @escaping () -> Void) {
         self.payload = payload
@@ -44,22 +51,71 @@ struct ShareExtensionView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if payload.isLikelyVideoURL, let url = payload.sharedURL {
+                if let url = payload.sharedURL, payload.isLikelyVideoURL || hasConfiguredBackend {
                     Section {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label("Video link detected", systemImage: "video.badge.plus")
-                                .font(.headline)
-                                .foregroundStyle(.orange)
-                            Text("Open Punchline to fetch captions or transcribe and extract the joke automatically.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Button {
-                                openInMainApp(videoURL: url)
-                            } label: {
-                                Label("Import Video in Punchline", systemImage: "arrow.up.forward.app")
+                        VStack(alignment: .leading, spacing: 10) {
+                            Label(
+                                payload.isLikelyVideoURL ? "Video link detected" : "Web link detected",
+                                systemImage: "video.badge.plus"
+                            )
+                            .font(.headline)
+                            .foregroundStyle(.orange)
+
+                            if hasConfiguredBackend {
+                                Text("Transcribe in the background via your companion backend and receive a notification when the joke draft is ready to review.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
+                                Button {
+                                    startBackgroundTranscription(videoURL: url)
+                                } label: {
+                                    HStack {
+                                        if isSubmittingBackground {
+                                            ProgressView()
+                                                .tint(.white)
+                                        } else {
+                                            Image(systemName: "waveform.badge.plus")
+                                        }
+                                        Text(isSubmittingBackground ? "Queueing..." : "Transcribe in Background")
+                                    }
                                     .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(isSubmittingBackground)
+
+                                Button {
+                                    openInMainApp(videoURL: url)
+                                } label: {
+                                    Label("Open in Punchline Now", systemImage: "arrow.up.forward.app")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(isSubmittingBackground)
+                            } else {
+                                Text("Open Punchline to fetch captions or transcribe and extract the joke automatically. Configure a companion backend in Settings to enable background Share Sheet transcription.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+
+                                Button {
+                                    openInMainApp(videoURL: url)
+                                } label: {
+                                    Label("Import Video in Punchline", systemImage: "arrow.up.forward.app")
+                                        .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.borderedProminent)
                             }
-                            .buttonStyle(.borderedProminent)
+
+                            if let backgroundStatusMessage {
+                                Label(backgroundStatusMessage, systemImage: "checkmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.green)
+                            }
+
+                            if let backgroundErrorMessage {
+                                Label(backgroundErrorMessage, systemImage: "exclamationmark.triangle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            }
                         }
                         .padding(.vertical, 4)
                     }
@@ -199,12 +255,33 @@ struct ShareExtensionView: View {
         try? modelContext.save()
     }
 
+    private func startBackgroundTranscription(videoURL: URL) {
+        isSubmittingBackground = true
+        backgroundErrorMessage = nil
+        backgroundStatusMessage = nil
+
+        Task {
+            await BackgroundVideoImportManager.shared.requestNotificationAuthorization()
+            do {
+                _ = try BackgroundVideoImportManager.shared.enqueueBackgroundExtraction(
+                    videoURL: videoURL,
+                    title: title,
+                    themes: selectedThemes.sorted(),
+                    tagNames: selectedTagNames.sorted(),
+                    isFavorite: isFavorite
+                )
+                backgroundStatusMessage = "Queued in background! You'll be notified when ready."
+                try? await Task.sleep(for: .milliseconds(650))
+                onComplete()
+            } catch {
+                backgroundErrorMessage = error.localizedDescription
+                isSubmittingBackground = false
+            }
+        }
+    }
+
     private func openInMainApp(videoURL: URL) {
-        var components = URLComponents()
-        components.scheme = SharedAppGroup.urlScheme
-        components.host = "import"
-        components.queryItems = [URLQueryItem(name: "url", value: videoURL.absoluteString)]
-        if let deepLink = components.url {
+        if let deepLink = PunchlineDeepLink.makeImportURL(for: videoURL) {
             openURL(deepLink)
         }
         onComplete()

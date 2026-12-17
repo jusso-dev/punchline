@@ -63,8 +63,14 @@ struct SettingsSheet: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
-                        SharedAppGroup.userDefaults.set(backendURL.trimmingCharacters(in: .whitespacesAndNewlines), forKey: SharedAppGroup.backendURLDefaultsKey)
+                        let trimmedURL = backendURL.trimmingCharacters(in: .whitespacesAndNewlines)
+                        SharedAppGroup.userDefaults.set(trimmedURL, forKey: SharedAppGroup.backendURLDefaultsKey)
                         SharedAppGroup.userDefaults.set(backendToken.trimmingCharacters(in: .whitespacesAndNewlines), forKey: SharedAppGroup.backendTokenDefaultsKey)
+                        if !trimmedURL.isEmpty {
+                            Task {
+                                await BackgroundVideoImportManager.shared.requestNotificationAuthorization()
+                            }
+                        }
                         dismiss()
                     }
                 }

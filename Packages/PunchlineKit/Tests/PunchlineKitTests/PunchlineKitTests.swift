@@ -336,6 +336,129 @@ struct PunchlineKitTests {
             Issue.record("Expected caption-less YouTube video to fall back to backend, got \(coordinator.phase)")
         }
     }
+
+    // MARK: - Share Sheet Background Import & Deep Link Tests
+
+    @Test("Parses import and joke deep links cleanly")
+    func deepLinkParsing() {
+        let videoURL = URL(string: "https://www.tiktok.com/@comedian/video/12345")!
+        let importLink = PunchlineDeepLink.makeImportURL(for: videoURL)!
+        #expect(PunchlineDeepLink.parse(importLink) == .importVideo(videoURL.absoluteString))
+
+        let jokeID = UUID()
+        let jokeLink = PunchlineDeepLink.makeJokeURL(for: jokeID)!
+        #expect(PunchlineDeepLink.parse(jokeLink) == .openJoke(jokeID))
+
+        #expect(PunchlineDeepLink.parse(URL(string: "https://example.com")!) == nil)
+    }
+
+    @Test("BackgroundVideoImportManager prepares jobs, saves backend jokes to SwiftData, and posts notifications")
+    @MainActor
+    func backgroundImportSavesJokesAndNotifies() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("punchline-bg-tests-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let poster = RecordingNotificationPoster()
+        let manager = BackgroundVideoImportManager(
+            storageDirectory: tempDir,
+            notificationPoster: poster
+        )
+        let container = try SharedModelContainer.makeShared(inMemory: true)
+
+        let videoURL = URL(string: "https://www.tiktok.com/@comic/video/987654")!
+        let (job, payloadFile) = try manager.prepareJob(
+            videoURL: videoURL,
+            title: "Shared Standup",
+            themes: ["Observational"],
+            tagNames: ["reel", "StandUp"],
+            isFavorite: true
+        )
+
+        #expect(FileManager.default.fileExists(atPath: payloadFile.path))
+        #expect(manager.pendingJobs().count == 1)
+
+        // Simulate backend returning transcript-only (triggers on-device extraction)
+        let responseJSON = """
+        {"transcript": "Hey guys! Why did the coffee file a police report? It got mugged. Follow for more!"}
+        """.data(using: .utf8)!
+
+        let savedIDs = await manager.processCompletedResponse(
+            data: responseJSON,
+            statusCode: 200,
+            for: job,
+            modelContainer: container
+        )
+
+        #expect(savedIDs.count == 1)
+        #expect(manager.pendingJobs().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: payloadFile.path))
+
+        let fetched = try container.mainContext.fetch(FetchDescriptor<Joke>())
+        #expect(fetched.count == 1)
+        let saved = try #require(fetched.first)
+        #expect(saved.id == savedIDs[0])
+        #expect(saved.title == "Shared Standup")
+        #expect(saved.isFavorite == true)
+        #expect(saved.sourceURL == videoURL.absoluteString)
+        #expect(saved.themes.contains("Observational"))
+        #expect(saved.tags.map(\.name).contains("reel"))
+        #expect(saved.tags.map(\.name).contains("standup"))
+
+        let notifications = await poster.recorded()
+        #expect(notifications.count == 1)
+        #expect(notifications[0].jokeID == saved.id)
+        #expect(notifications[0].title == "Joke Ready to Review")
+    }
+
+    @Test("BackgroundVideoImportManager posts failure notification and cleans up on HTTP error")
+    @MainActor
+    func backgroundImportFailureNotifiesAndCleansUp() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("punchline-bg-err-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let poster = RecordingNotificationPoster()
+        let manager = BackgroundVideoImportManager(
+            storageDirectory: tempDir,
+            notificationPoster: poster
+        )
+        let container = try SharedModelContainer.makeShared(inMemory: true)
+
+        let videoURL = URL(string: "https://www.instagram.com/reel/C99999/")!
+        let (job, payloadFile) = try manager.prepareJob(videoURL: videoURL)
+
+        let savedIDs = await manager.processCompletedResponse(
+            data: "Unauthorized".data(using: .utf8)!,
+            statusCode: 401,
+            for: job,
+            modelContainer: container
+        )
+
+        #expect(savedIDs.isEmpty)
+        #expect(manager.pendingJobs().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: payloadFile.path))
+
+        let notifications = await poster.recorded()
+        #expect(notifications.count == 1)
+        #expect(notifications[0].title == "Video Import Failed")
+        #expect(notifications[0].jokeID == nil)
+        #expect(notifications[0].importURL == videoURL.absoluteString)
+    }
+}
+
+private actor RecordingNotificationPoster: BackgroundImportNotificationPoster {
+    private var items: [BackgroundImportNotification] = []
+
+    func requestAuthorizationIfNeeded() async {}
+
+    func post(_ notification: BackgroundImportNotification) async {
+        items.append(notification)
+    }
+
+    func recorded() -> [BackgroundImportNotification] {
+        items
+    }
 }
 
 private final class StubURLProtocol: URLProtocol, @unchecked Sendable {
