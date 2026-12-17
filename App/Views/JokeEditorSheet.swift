@@ -33,7 +33,7 @@ struct JokeEditorSheet: View {
         _punchlineText = State(initialValue: editingJoke?.punchline ?? "")
         _isFavorite = State(initialValue: editingJoke?.isFavorite ?? false)
         _selectedThemes = State(initialValue: Set(editingJoke?.themes ?? []))
-        _selectedTagNames = State(initialValue: Set(editingJoke?.tags.map(\.name) ?? []))
+        _selectedTagNames = State(initialValue: Set(editingJoke?.tagList.map(\.name) ?? []))
         _sourceNote = State(initialValue: editingJoke?.sourceNote ?? "")
         _sourceURL = State(initialValue: editingJoke?.sourceURL ?? "")
     }

@@ -3,10 +3,12 @@ import SwiftData
 
 public enum SharedAppGroup {
     public static let identifier = "group.dev.jusso.punchline"
+    public static let cloudKitContainerIdentifier = "iCloud.dev.jusso.punchline"
     public static let urlScheme = "punchline"
     public static let backgroundSessionIdentifier = "dev.jusso.punchline.background-video-extract"
     public static let backendURLDefaultsKey = "punchline.videoBackendURL"
     public static let backendTokenDefaultsKey = "punchline.videoBackendToken"
+    public static let iCloudSyncEnabledDefaultsKey = "punchline.iCloudSyncEnabled"
     public static let didSeedStarterJokesKey = "punchline.didSeedStarterJokes.v1"
 
     public static var containerURL: URL? {
@@ -35,6 +37,21 @@ public enum SharedAppGroup {
 
     public static var userDefaults: UserDefaults {
         UserDefaults(suiteName: identifier) ?? .standard
+    }
+
+    /// Optional iCloud / CloudKit sync preference. Defaults to `false` (local-only) so
+    /// unsigned or free developer builds always build and run cleanly out of the box.
+    public static var isICloudSyncEnabled: Bool {
+        get { isICloudSyncEnabled(in: userDefaults) }
+        set { setICloudSyncEnabled(newValue, in: userDefaults) }
+    }
+
+    public static func isICloudSyncEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: iCloudSyncEnabledDefaultsKey)
+    }
+
+    public static func setICloudSyncEnabled(_ enabled: Bool, in defaults: UserDefaults) {
+        defaults.set(enabled, forKey: iCloudSyncEnabledDefaultsKey)
     }
 
     public static var configuredBackendURL: URL? {
@@ -101,24 +118,109 @@ public enum PunchlineDeepLink: Sendable, Equatable {
     }
 }
 
+public enum StorageSyncStatus: Sendable, Equatable {
+    case localOnly
+    case iCloudCloudKit
+    case iCloudFallbackToLocal(reason: String)
+
+    public var displayText: String {
+        switch self {
+        case .localOnly:
+            return "Local-only SwiftData"
+        case .iCloudCloudKit:
+            return "iCloud Sync (CloudKit)"
+        case .iCloudFallbackToLocal:
+            return "Local Fallback (iCloud unavailable)"
+        }
+    }
+
+    public var isCloudKitActive: Bool {
+        if case .iCloudCloudKit = self { return true }
+        return false
+    }
+}
+
 public enum SharedModelContainer {
     public static let schema = Schema([
         Joke.self,
         Tag.self
     ])
 
-    public static func makeShared(inMemory: Bool = false) throws -> ModelContainer {
+    private static let statusLock = NSLock()
+    private nonisolated(unsafe) static var _activeSyncStatus: StorageSyncStatus = .localOnly
+
+    public static var activeSyncStatus: StorageSyncStatus {
+        statusLock.lock()
+        defer { statusLock.unlock() }
+        return _activeSyncStatus
+    }
+
+    private static func setActiveSyncStatus(_ status: StorageSyncStatus) {
+        statusLock.lock()
+        _activeSyncStatus = status
+        statusLock.unlock()
+    }
+
+    public static func makeConfiguration(
+        inMemory: Bool = false,
+        iCloudSyncEnabled: Bool? = nil,
+        storeURL: URL = SharedAppGroup.storeURL
+    ) -> ModelConfiguration {
         if inMemory {
-            let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+            return ModelConfiguration(
+                schema: schema,
+                isStoredInMemoryOnly: true,
+                cloudKitDatabase: .none
+            )
+        }
+
+        let useCloudKit = iCloudSyncEnabled ?? SharedAppGroup.isICloudSyncEnabled
+        if useCloudKit {
+            return ModelConfiguration(
+                "Punchline",
+                schema: schema,
+                url: storeURL,
+                cloudKitDatabase: .private(SharedAppGroup.cloudKitContainerIdentifier)
+            )
+        }
+
+        return ModelConfiguration(
+            "Punchline",
+            schema: schema,
+            url: storeURL,
+            cloudKitDatabase: .none
+        )
+    }
+
+    public static func makeShared(
+        inMemory: Bool = false,
+        iCloudSyncEnabled: Bool? = nil
+    ) throws -> ModelContainer {
+        if inMemory {
+            let config = makeConfiguration(inMemory: true)
             return try ModelContainer(for: schema, configurations: [config])
         }
 
-        let config = ModelConfiguration(
-            "Punchline",
-            schema: schema,
-            url: SharedAppGroup.storeURL,
-            cloudKitDatabase: .none
-        )
-        return try ModelContainer(for: schema, configurations: [config])
+        let useCloudKit = iCloudSyncEnabled ?? SharedAppGroup.isICloudSyncEnabled
+        if useCloudKit {
+            let cloudConfig = makeConfiguration(inMemory: false, iCloudSyncEnabled: true)
+            do {
+                let container = try ModelContainer(for: schema, configurations: [cloudConfig])
+                setActiveSyncStatus(.iCloudCloudKit)
+                return container
+            } catch {
+                // Gracefully fall back to local-only storage on unsigned/free builds or
+                // devices without CloudKit entitlements/account so Punchline never crashes.
+                let localConfig = makeConfiguration(inMemory: false, iCloudSyncEnabled: false)
+                let fallbackContainer = try ModelContainer(for: schema, configurations: [localConfig])
+                setActiveSyncStatus(.iCloudFallbackToLocal(reason: error.localizedDescription))
+                return fallbackContainer
+            }
+        }
+
+        let localConfig = makeConfiguration(inMemory: false, iCloudSyncEnabled: false)
+        let container = try ModelContainer(for: schema, configurations: [localConfig])
+        setActiveSyncStatus(.localOnly)
+        return container
     }
 }

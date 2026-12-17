@@ -3,21 +3,21 @@ import SwiftData
 
 @Model
 public final class Joke {
-    @Attribute(.unique) public var id: UUID
-    public var title: String
-    public var body: String
-    public var setup: String
-    public var punchline: String
-    public var themes: [String]
-    public var isFavorite: Bool
+    public var id: UUID = UUID()
+    public var title: String = ""
+    public var body: String = ""
+    public var setup: String = ""
+    public var punchline: String = ""
+    public var themes: [String] = []
+    public var isFavorite: Bool = false
     public var sourceURL: String?
     public var sourceNote: String?
     public var embeddingVector: [Double]?
-    public var createdAt: Date
-    public var updatedAt: Date
+    public var createdAt: Date = Date()
+    public var updatedAt: Date = Date()
 
     @Relationship(inverse: \Tag.jokes)
-    public var tags: [Tag] = []
+    public var tags: [Tag]? = []
 
     public init(
         id: UUID = UUID(),
@@ -47,6 +47,11 @@ public final class Joke {
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.tags = tags
+    }
+
+    /// Non-optional convenience accessor for the CloudKit-compatible optional `tags` relationship.
+    public var tagList: [Tag] {
+        tags ?? []
     }
 
     public var hasStructuredPunchline: Bool {
@@ -85,7 +90,7 @@ public final class Joke {
     public var searchableText: String {
         var parts: [String] = [title, body, setup, punchline]
         parts.append(contentsOf: themes)
-        parts.append(contentsOf: tags.map(\.name))
+        parts.append(contentsOf: tagList.map(\.name))
         if let sourceNote, !sourceNote.isEmpty {
             parts.append(sourceNote)
         }

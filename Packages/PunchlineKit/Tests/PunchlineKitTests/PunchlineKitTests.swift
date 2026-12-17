@@ -402,8 +402,8 @@ struct PunchlineKitTests {
         #expect(saved.isFavorite == true)
         #expect(saved.sourceURL == videoURL.absoluteString)
         #expect(saved.themes.contains("Observational"))
-        #expect(saved.tags.map(\.name).contains("reel"))
-        #expect(saved.tags.map(\.name).contains("standup"))
+        #expect(saved.tagList.map(\.name).contains("reel"))
+        #expect(saved.tagList.map(\.name).contains("standup"))
 
         let notifications = await poster.recorded()
         #expect(notifications.count == 1)
@@ -444,6 +444,50 @@ struct PunchlineKitTests {
         #expect(notifications[0].title == "Video Import Failed")
         #expect(notifications[0].jokeID == nil)
         #expect(notifications[0].importURL == videoURL.absoluteString)
+    }
+
+    // MARK: - Optional iCloud / CloudKit Sync Schema & Configuration Tests
+
+    @Test("CloudKit sync defaults to local-only and builds valid CloudKit-compatible schema")
+    @MainActor
+    func cloudKitSyncConfigurationAndOptionalRelationships() throws {
+        let suiteName = "dev.jusso.punchline.tests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        #expect(SharedAppGroup.cloudKitContainerIdentifier == "iCloud.dev.jusso.punchline")
+        #expect(SharedAppGroup.isICloudSyncEnabled(in: defaults) == false)
+
+        SharedAppGroup.setICloudSyncEnabled(true, in: defaults)
+        #expect(SharedAppGroup.isICloudSyncEnabled(in: defaults) == true)
+
+        SharedAppGroup.setICloudSyncEnabled(false, in: defaults)
+        #expect(SharedAppGroup.isICloudSyncEnabled(in: defaults) == false)
+
+        let localConfig = SharedModelContainer.makeConfiguration(inMemory: false, iCloudSyncEnabled: false)
+        #expect(localConfig.cloudKitContainerIdentifier == nil)
+
+        let cloudConfig = SharedModelContainer.makeConfiguration(inMemory: false, iCloudSyncEnabled: true)
+        #expect(cloudConfig.cloudKitContainerIdentifier == SharedAppGroup.cloudKitContainerIdentifier)
+
+        // Verify optional relationships work cleanly in SwiftData without unique-constraint conflicts
+        let container = try SharedModelContainer.makeShared(inMemory: true)
+        let context = container.mainContext
+
+        let tag = PunchlineKit.Tag(name: "cloudkit-ready")
+        context.insert(tag)
+
+        let jokeWithNilTags = Joke(title: "No Tags Yet", body: "Just a clean one-liner.")
+        jokeWithNilTags.tags = nil
+        context.insert(jokeWithNilTags)
+
+        let jokeWithTag = Joke(title: "Tagged Joke", body: "Synced across devices.", tags: [tag])
+        context.insert(jokeWithTag)
+        try context.save()
+
+        #expect(jokeWithNilTags.tagList.isEmpty)
+        #expect(jokeWithTag.tagList.map(\.name) == ["cloudkit-ready"])
+        #expect(tag.jokeList.contains(where: { $0.id == jokeWithTag.id }))
     }
 }
 

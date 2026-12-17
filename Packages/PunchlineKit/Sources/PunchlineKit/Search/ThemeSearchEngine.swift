@@ -71,7 +71,7 @@ public struct JokeSearchSnapshot: Identifiable, Sendable {
         self.setup = joke.setup
         self.punchline = joke.punchline
         self.themes = joke.themes
-        self.tagNames = joke.tags.map(\.name)
+        self.tagNames = joke.tagList.map(\.name)
         self.sourceNote = joke.sourceNote
         self.isFavorite = joke.isFavorite
         self.embeddingVector = joke.embeddingVector

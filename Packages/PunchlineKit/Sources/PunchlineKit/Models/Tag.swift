@@ -3,11 +3,11 @@ import SwiftData
 
 @Model
 public final class Tag {
-    @Attribute(.unique) public var id: UUID
-    @Attribute(.unique) public var name: String
-    public var colorName: String
-    public var createdAt: Date
-    public var jokes: [Joke] = []
+    public var id: UUID = UUID()
+    public var name: String = ""
+    public var colorName: String = TagColorPalette.defaultColor
+    public var createdAt: Date = Date()
+    public var jokes: [Joke]? = []
 
     public init(
         id: UUID = UUID(),
@@ -19,6 +19,11 @@ public final class Tag {
         self.name = Tag.normalize(name)
         self.colorName = colorName
         self.createdAt = createdAt
+    }
+
+    /// Non-optional convenience accessor for the CloudKit-compatible optional `jokes` relationship.
+    public var jokeList: [Joke] {
+        jokes ?? []
     }
 
     public static func normalize(_ raw: String) -> String {
