@@ -6,9 +6,10 @@ import Testing
 @Suite("Punchline App Integration Tests")
 struct PunchlineAppTests {
 
-    @Test("App Group store identifier and deep link scheme are configured")
+    @Test("App Group, CloudKit container, and deep link scheme are configured")
     func appGroupConfiguration() {
         #expect(SharedAppGroup.identifier == "group.dev.jusso.punchline")
+        #expect(SharedAppGroup.cloudKitContainerIdentifier == "iCloud.dev.jusso.punchline")
         #expect(SharedAppGroup.urlScheme == "punchline")
     }
 

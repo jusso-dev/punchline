@@ -73,7 +73,7 @@ struct JokeCardView: View {
                 }
             }
 
-            if !joke.themes.isEmpty || !joke.tags.isEmpty {
+            if !joke.themes.isEmpty || !joke.tagList.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(joke.themes, id: \.self) { theme in
@@ -86,7 +86,7 @@ struct JokeCardView: View {
                                 .foregroundStyle(accent)
                         }
 
-                        ForEach(joke.tags.sorted(by: { $0.name < $1.name }), id: \.id) { tag in
+                        ForEach(joke.tagList.sorted(by: { $0.name < $1.name }), id: \.id) { tag in
                             let color = PunchlinePalette.color(named: tag.colorName)
                             Text("#\(tag.name)")
                                 .font(.caption2.weight(.medium))

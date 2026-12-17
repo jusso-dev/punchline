@@ -49,7 +49,7 @@ struct ThemesAndTagsView: View {
         case .theme(let name):
             return jokes.filter { $0.themes.contains(name) }
         case .tag(let name):
-            return jokes.filter { $0.tags.contains(where: { $0.name == name }) }
+            return jokes.filter { $0.tagList.contains(where: { $0.name == name }) }
         }
     }
 
@@ -183,7 +183,7 @@ struct ThemesAndTagsView: View {
                 .frame(width: 10, height: 10)
             Text("#\(tag.name)")
             Spacer()
-            Text("\(tag.jokes.count)")
+            Text("\(tag.jokeList.count)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

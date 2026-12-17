@@ -95,7 +95,7 @@ struct JokeDetailView: View {
                     }
                 }
 
-                if !joke.tags.isEmpty {
+                if !joke.tagList.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Tags")
                             .font(.caption.weight(.semibold))
@@ -103,7 +103,7 @@ struct JokeDetailView: View {
                             .textCase(.uppercase)
 
                         FlowLayout(spacing: 8) {
-                            ForEach(joke.tags.sorted(by: { $0.name < $1.name }), id: \.id) { tag in
+                            ForEach(joke.tagList.sorted(by: { $0.name < $1.name }), id: \.id) { tag in
                                 let color = PunchlinePalette.color(named: tag.colorName)
                                 Text("#\(tag.name)")
                                     .font(.subheadline.weight(.medium))

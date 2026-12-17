@@ -1,6 +1,6 @@
 # Punchline
 
-A native **SwiftUI iOS 27** joke vault with local-only `SwiftData` persistence, an **iOS Share Sheet Extension**, **on-device ML theme & word search**, **Apple Intelligence (`FoundationModels`)** auto-tagging/extraction, and a **Video-to-Joke** transcription pipeline.
+A native **SwiftUI iOS 27** joke vault with `SwiftData` persistence (local-only by default, with optional **iCloud / CloudKit sync**), an **iOS Share Sheet Extension** (with background video-URL transcription & local notifications), **on-device ML theme & word search**, **Apple Intelligence (`FoundationModels`)** auto-tagging/extraction, and a **Video-to-Joke** transcription pipeline.
 
 ## Features
 

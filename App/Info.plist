@@ -37,6 +37,10 @@
 	<false/>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Punchline uses on-device speech recognition to transcribe imported videos and extract jokes.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>
